@@ -1,0 +1,29 @@
+﻿קובץ,מזהה שורה,סוג בעיה צפוי,הערה
+producer_hadar.csv,HD-700103,"ת""ז לא תקינה",ספרת ביקורת שגויה
+producer_hadar.csv,HD-700106,חסר מספר סוכן,
+producer_hadar.csv,HD-700111,חסר תאריך סיום,
+producer_hadar.csv,HD-700114,תאריך לא תקין,31 בפברואר
+producer_hadar.csv,HD-700117,"ת""ז לא תקינה",ספרת ביקורת שגויה
+producer_hadar.csv,HD-700122,חסר מספר סוכן,
+producer_hadar.csv,HD-700126,פרמיה לא תקינה,פרמיה אפס
+producer_hadar.csv,HD-700129,חסר מספר סוכן,
+producer_hadar.csv,HD-700108,שורה כפולה,אותה פוליסה פעמיים בקובץ
+producer_ofek.csv,OF5500205,"ת""ז לא תקינה",
+producer_ofek.csv,OF5500212,קוד ענף לא ממופה,קוד 99 לא קיים בטבלת המיפוי
+producer_ofek.csv,OF5500219,"ת""ז לא תקינה",
+producer_ofek.csv,OF5500223,חסר מספר סוכן,
+producer_ofek.csv,OF5500227,קוד ענף לא ממופה,קוד 99 לא קיים בטבלת המיפוי
+producer_ofek.csv,OF5500204,חשד לכפילות לקוח,"אותה ת""ז מופיעה במקור אחר עם שם שונה"
+producer_ofek.csv,OF5500208,חשד לכפילות לקוח,"אותה ת""ז מופיעה במקור אחר עם שם שונה"
+producer_shahar.csv,SH/30408,"ת""ז לא תקינה",רק 7 ספרות
+producer_shahar.csv,SH/30415,חסר מספר סוכן,
+producer_shahar.csv,SH/30420,חסר תאריך סיום,
+producer_shahar.csv,SH/30424,חסר מספר סוכן,
+clearing_house.csv,MS-880002,תובנה: דמי ניהול גבוהים,0.8% מהצבירה
+clearing_house.csv,MS-880006,חסר מספר סוכן,
+clearing_house.csv,MS-880009,תובנה: דמי ניהול גבוהים,0.93% מהצבירה
+clearing_house.csv,MS-880013,"ת""ז לא תקינה",
+clearing_house.csv,MS-880018,יתרה לא תקינה,יתרה שלילית
+clearing_house.csv,MS-880021,תובנה: דמי ניהול גבוהים,0.92% מהצבירה
+clearing_house.csv,MS-880025,חסר מספר סוכן,
+clearing_house.csv,MS-880030,תובנה: דמי ניהול גבוהים,0.82% מהצבירה
