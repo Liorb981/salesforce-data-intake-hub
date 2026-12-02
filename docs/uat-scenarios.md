@@ -44,4 +44,14 @@ Test data: the four files in [`sample-data/`](../sample-data). Expected results 
 | 21 | Mark an import "complete" while it has an open blocking issue | Blocked by validation rule | ✅ Pass |
 | 22 | Same, after the issue is marked fixed | Allowed | ❌ Failed on first run, ✅ after fix |
 
+## Upload wizard
+
+| # | Scenario | Expected | Result |
+|---|---|---|---|
+| 23 | Upload carrier C's file through the wizard | 30 rows, 4 issues, readiness 86.7%; existing policies updated, not duplicated | ✅ Pass |
+| 24 | Choose a source that has no column mapping | Nothing loaded, clear error message, import marked "failed" | ❌ Failed on first run (marked "completed"), ✅ after fix |
+| 25 | Apex test class: normal file, quoted comma, escaped quotes, missing file, missing mapping | 4/4 tests pass | ✅ Pass, 97% coverage |
+
 **Defect found in #22:** the blocking-issue roll-up counted fixed issues too, so the import could never be completed. Fixed by filtering the roll-up to open and in-progress issues only.
+
+**Defect found in #24:** the wizard set the import status from blocking issues only, so an import that loaded nothing was marked "completed". Fixed by adding a "failed" status when the Apex action returns an error, and a red banner on the result screen.

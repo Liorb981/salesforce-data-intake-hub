@@ -1,10 +1,10 @@
 # Salesforce Data Intake Hub
 
-**Onboarding a new insurance agency's data into a CRM: checked, cleaned, unified and scored for go-live readiness. Built on Salesforce with Flow, no Apex.**
+**Onboarding a new insurance agency's data into a CRM: uploaded through a guided wizard, checked, cleaned, unified and scored for go-live readiness. Built on Salesforce with Flow, plus one small, tested Apex action.**
 
 ![Readiness dashboard](screenshots/01-dashboard.jpg)
 
-> **בעברית בקצרה:** כלי ב-Salesforce לקליטת נתונים של סוכנות ביטוח חדשה. הוא קולט קבצי פרודוקציה מכמה חברות ביטוח וקובץ מסלקה, מנרמל ובודק כל שורה, טוען רק נתונים תקינים, מאחד הכול לתיק לקוח אחד לפי ת"ז, רושם כל בעיה לטיפול, ומחשב ציון מוכנות לעלייה לאוויר.
+> **בעברית בקצרה:** כלי ב-Salesforce לקליטת נתונים של סוכנות ביטוח חדשה. הסוכנות מעלה קבצים דרך אשף מודרך, והכלי קולט קבצי פרודוקציה מכמה חברות ביטוח וקובץ מסלקה, מנרמל ובודק כל שורה, טוען רק נתונים תקינים, מאחד הכול לתיק לקוח אחד לפי ת"ז, רושם כל בעיה לטיפול, ומחשב ציון מוכנות לעלייה לאוויר.
 
 ---
 
@@ -23,12 +23,36 @@ If that data is loaded as-is, the agent meets duplicates, wrong renewal alerts a
 
 A data intake layer inside Salesforce:
 
-1. **Staging.** Every raw row lands in a staging object first, exactly as it arrived (all text). Nothing touches real customer data yet.
-2. **Normalisation.** Formula fields turn the raw text into clean values: ID padded to 9 digits and check-digit validated, dates parsed by the format configured for the source, premiums converted to numbers, names split by the configured name order.
-3. **Validation and loading.** A record-triggered Flow runs 8 checks on every row, logs every problem as an issue with severity and owner, and loads only rows without blocking issues. Customers are upserted by national ID, policies by policy number, pension products by account number.
-4. **Readiness.** Roll-up fields count valid rows and open issues per import; a readiness score and dashboard show what still blocks go-live.
+1. **Guided upload.** A screen flow walks the agency through it: pick the agency and the source, read how to export the file from that carrier's portal, upload the CSV, and see the result and readiness score.
+2. **Staging.** Every raw row lands in a staging object first, exactly as it arrived (all text). Nothing touches real customer data yet.
+3. **Normalisation.** Formula fields turn the raw text into clean values: ID padded to 9 digits and check-digit validated, dates parsed by the format configured for the source, premiums converted to numbers, names split by the configured name order.
+4. **Validation and loading.** A record-triggered Flow runs 8 checks on every row, logs every problem as an issue with severity and owner, and loads only rows without blocking issues. Customers are upserted by national ID, policies by policy number, pension products by account number.
+5. **Readiness.** Roll-up fields count valid rows and open issues per import; a readiness score and dashboard show what still blocks go-live.
 
-**Configuration, not code.** Sources (date format, name order, upload instructions) and code mappings are records. Adding a new carrier means adding records, not changing the Flow.
+**Configuration, not code.** Sources (column mapping, date format, name order, upload instructions) and code mappings are records. Adding a new carrier means adding records, not changing the Flow or the Apex.
+
+## The upload wizard
+
+![Wizard: choose agency and source](screenshots/08-wizard-start.jpg)
+
+The agency picks who it is and what it is uploading; the list of sources comes from the `Data_Source__c` records, so a new carrier appears automatically. The next screen shows that source's export instructions and a file upload. After the upload, the result screen shows rows, valid rows, issues and the readiness score:
+
+![Wizard: result](screenshots/06-wizard-result.jpg)
+
+If a source has no column mapping yet, nothing is loaded and the import is marked as failed, with a clear message:
+
+![Wizard: source without a column mapping](screenshots/07-wizard-missing-mapping.jpg)
+
+### Why one Apex action
+
+Flow can upload a file, but it cannot read the file's contents or split CSV text into rows. That one step is an invocable Apex action, [`CsvImportService`](force-app/main/default/classes/CsvImportService.cls), which the screen flow calls like any other action. It:
+
+1. reads the source's column mapping (`header=Field_API_Name` per line) from `Data_Source__c`, and stops with a message if there is none;
+2. reads the uploaded file and strips the byte-order mark that Excel adds to Hebrew CSV files;
+3. parses the CSV, including quoted values that contain commas (`"Peretz, Amit"`) and escaped quotes;
+4. inserts all raw rows in one DML statement, which fires the record-triggered flows that validate and load each row.
+
+Everything else, including every business rule, stays in Flow, so an implementer can maintain it without a developer. [`CsvImportServiceTest`](force-app/main/default/classes/CsvImportServiceTest.cls) covers a normal file, a quoted comma, escaped quotes, a missing file and a missing mapping: 4 of 4 tests pass with **97% code coverage**.
 
 ## Results on the sample data
 
@@ -51,7 +75,9 @@ Outcome: **59 unified customers, 90 policies, 36 pension products**, 23 policies
 
 ```mermaid
 flowchart LR
-    A[Carrier CSV files<br/>+ clearing house] --> B[Staging<br/>Raw_Policy__c / Raw_Pension__c]
+    W[Upload wizard<br/>screen flow] --> X[Apex: parse CSV<br/>by column mapping]
+    A[Carrier CSV files<br/>+ clearing house] --> W
+    X --> B[Staging<br/>Raw_Policy__c / Raw_Pension__c]
     B --> C[Normalisation<br/>formula fields]
     C --> D{Record-triggered Flow<br/>8 checks}
     D -- blocking issue --> E[Data_Issue__c<br/>issue log]
@@ -63,6 +89,7 @@ flowchart LR
     H --> I[Readiness dashboard]
     J[Data_Source__c<br/>Code_Mapping__c<br/>configuration] -.-> C
     J -.-> D
+    J -.-> X
 ```
 
 ### Data model
@@ -84,7 +111,7 @@ erDiagram
 
 | Object | Role |
 |---|---|
-| `Data_Source__c` | One record per source: type, carrier, date format, name order, upload instructions |
+| `Data_Source__c` | One record per source: type, carrier, column mapping, date format, name order, upload instructions |
 | `Code_Mapping__c` | Translates each carrier's branch codes to one standard value |
 | `Import_Batch__c` | One upload. Roll-ups count rows, valid rows, issues and blocking issues; formula computes the readiness score |
 | `Raw_Policy__c`, `Raw_Pension__c` | Staging. Raw text fields plus normalised formula fields |
@@ -122,10 +149,13 @@ All checks run on every row, so a client receives every problem in one pass. If 
 - **Blocking issues vs warnings.** A missing agent number should not stop a policy from loading; an invalid ID must.
 - **Permission sets, not profile changes.** Access is granted through a dedicated permission set.
 
+- **Code only where Flow cannot go.** One small Apex action parses the file; every business rule stays in Flow.
+
 ## Lessons from testing
 
 - Salesforce's `CASE()` formula function evaluates every branch. Parsing `22/12/2026` with the `YYYY-MM-DD` branch threw an error that blanked the whole date field. Rewriting with `IF()`, which evaluates only the chosen branch, fixed it.
 - A validation rule blocking "complete" imports with blocking issues initially counted issues that were already fixed. The roll-up was changed to count only open blocking issues, which was found by running the full scenario rather than only checking formula syntax.
+- Testing the wizard with a source that had no column mapping showed the import was still marked "completed". A "failed" status and a red error banner were added, as a new version of the flow.
 
 ## Sample data
 
@@ -133,11 +163,19 @@ Everything in [`sample-data/`](sample-data) is fictitious: people, ID numbers, p
 
 ## Built with AI
 
-The solution design (staging, checks, severities, configuration model) was mine. I used Claude as an assistant to deploy the metadata through the Salesforce Metadata API, generate the sample data and check results against the answer key, and I tested and reviewed every step.
+The solution design (staging, checks, severities, configuration model, wizard) was mine. I used Claude as an assistant to deploy the metadata through the Salesforce Metadata API, write the Apex action and its tests, generate the sample data and check results against the answer key, and I tested and reviewed every step.
+
+## Repository contents
+
+| Path | What |
+|---|---|
+| `force-app/main/default/classes/` | The Apex action and its test class |
+| `sample-data/` | Fictitious source files, configuration files and the expected-issues answer key |
+| `docs/uat-scenarios.md` | Test scenarios and results |
+| `screenshots/` | Dashboard, wizard, customer record, import, issue log, Flow Builder |
 
 ## Next steps
 
-- Guided upload wizard (Screen Flow) for the agency: pick a source, read the instructions, upload the file, see the readiness score.
 - Agent permission set and UAT run as an agent user.
 - Go-live gate on the agency record, blocked below a readiness threshold.
 - AI-written summary to the agency of what to fix (Prompt Builder).
